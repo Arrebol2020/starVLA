@@ -325,8 +325,13 @@ class VLATrainer(TrainerUtils):
             if self.completed_steps % self.config.trainer.eval_interval == 0:
                 step_metrics = self.eval_action_model(step_metrics)
 
-            step_metrics["timing/data"] = t_end_data - t_start_data
-            step_metrics["timing/model"] = t_end_model - t_start_model
+            step_metrics.update(
+                TrainerUtils.build_benchmark_metrics(
+                    data_time=t_end_data - t_start_data,
+                    model_time=t_end_model - t_start_model,
+                    global_batch_size=self.total_batch_size,
+                )
+            )
             self._log_metrics(step_metrics)
 
             if self.completed_steps % self.config.trainer.save_interval == 0 and self.completed_steps > 0:

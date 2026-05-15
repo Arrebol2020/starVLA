@@ -88,6 +88,7 @@ class VLAMTrainer(TrainerUtils):
 
         self.completed_steps = 0
         self.total_batch_size = self._calculate_total_batch_size()
+        self.benchmark_batch_size = self._calculate_benchmark_batch_size()
 
     def prepare_training(self):
         rank = dist.get_rank() if dist.is_initialized() else 0
@@ -154,6 +155,14 @@ class VLAMTrainer(TrainerUtils):
             * self.accelerator.num_processes
             * self.accelerator.gradient_accumulation_steps
         )
+
+    def _calculate_benchmark_batch_size(self):
+        """Calculate all samples consumed per co-training optimizer step."""
+        per_device_bs = (
+            self.config.datasets.vla_data.per_device_batch_size
+            + self.config.datasets.vlm_data.per_device_batch_size
+        )
+        return per_device_bs * self.accelerator.num_processes * self.accelerator.gradient_accumulation_steps
 
     def _init_wandb(self):
         """Initialize Weights & Biases."""
@@ -283,8 +292,13 @@ class VLAMTrainer(TrainerUtils):
             if self.completed_steps % self.config.trainer.eval_interval == 0:
                 step_metrics = self.eval_action_model(step_metrics)
 
-            step_metrics["timing/data"] = t_end_data - t_start_data
-            step_metrics["timing/model"] = t_end_model - t_start_model
+            step_metrics.update(
+                TrainerUtils.build_benchmark_metrics(
+                    data_time=t_end_data - t_start_data,
+                    model_time=t_end_model - t_start_model,
+                    global_batch_size=self.benchmark_batch_size,
+                )
+            )
             self._log_metrics(step_metrics)
 
             if self.completed_steps % self.config.trainer.save_interval == 0 and self.completed_steps > 0:
@@ -318,9 +332,11 @@ class VLAMTrainer(TrainerUtils):
         if self.accelerator.is_main_process:
             logger.info("***** Training Configuration *****")
             logger.info(f"  Total optimization steps = {self.config.trainer.max_train_steps}")
-            logger.info(f"  Per device batch size = {self.config.datasets.vla_data.per_device_batch_size}")
+            logger.info(f"  VLA per device batch size = {self.config.datasets.vla_data.per_device_batch_size}")
+            logger.info(f"  VLM per device batch size = {self.config.datasets.vlm_data.per_device_batch_size}")
             logger.info(f"  Gradient accumulation steps = {self.accelerator.gradient_accumulation_steps}")
             logger.info(f"  Total batch size = {self.total_batch_size}")
+            logger.info(f"  Benchmark batch size = {self.benchmark_batch_size}")
 
     def _train_step(self, batch_vla, batch_vlm):
         """Execute single training step."""

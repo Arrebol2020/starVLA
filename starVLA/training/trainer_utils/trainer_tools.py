@@ -185,6 +185,30 @@ import torch.distributed as dist
 
 class TrainerUtils:
     @staticmethod
+    def build_benchmark_metrics(
+        data_time: float,
+        model_time: float,
+        global_batch_size: int,
+        prefix: str = "throughput",
+    ):
+        """Return lightweight throughput metrics for training-loop logging."""
+        step_time = data_time + model_time
+        metrics = {
+            "timing/data": data_time,
+            "timing/model": model_time,
+            "timing/step": step_time,
+        }
+        if step_time > 0:
+            metrics[f"{prefix}/samples_per_sec"] = global_batch_size / step_time
+            metrics[f"{prefix}/data_wait_ratio"] = data_time / step_time
+        if model_time > 0:
+            metrics[f"{prefix}/model_samples_per_sec"] = global_batch_size / model_time
+        if torch.cuda.is_available():
+            metrics[f"{prefix}/gpu_memory_allocated_gb"] = torch.cuda.max_memory_allocated() / 1024**3
+            metrics[f"{prefix}/gpu_memory_reserved_gb"] = torch.cuda.max_memory_reserved() / 1024**3
+        return metrics
+
+    @staticmethod
     def freeze_backbones(model, freeze_modules=""):
         """
         directly freeze the specified submodules based on the relative module path list (patterns), no longer recursively find all submodule names:

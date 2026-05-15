@@ -7,6 +7,7 @@ import numpy as np
 import torch.distributed as dist
 from pathlib import Path
 from starVLA.dataloader.vlm_datasets import make_vlm_dataloader
+from starVLA.dataloader.dataloader_utils import build_dataloader_kwargs
 
 logger = get_logger(__name__)
 
@@ -45,7 +46,7 @@ def build_dataloader(cfg, dataset_py="lerobot_datasets_oxe"): # TODO now here on
             vla_dataset,
             batch_size=cfg.datasets.vla_data.per_device_batch_size,
             collate_fn=collate_fn,
-            num_workers=4,
+            **build_dataloader_kwargs(cfg.datasets.vla_data),
             # shuffle=True
         )        
         if dist.get_rank() == 0: 

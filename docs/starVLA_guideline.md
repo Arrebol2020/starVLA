@@ -185,6 +185,10 @@ datasets:
     data_root_dir: playground/Datasets/LEROBOT_LIBERO_DATA
     data_mix: libero_all          # all 4 suites; use "libero_goal" for single suite
     per_device_batch_size: 16
+    num_workers: 8                # optional DataLoader throughput tuning
+    pin_memory: true
+    persistent_workers: true
+    prefetch_factor: 4
 ```
 
 The `data_mix` field selects which datasets to combine. These mixtures are defined in [`examples/LIBERO/train_files/data_registry/data_config.py`](../examples/LIBERO/train_files/data_registry/data_config.py):

@@ -559,6 +559,8 @@ def make_supervised_data_module(tokenizer: transformers.PreTrainedTokenizer, dat
 
 
 def make_vlm_dataloader(cfg):
+    from starVLA.dataloader.dataloader_utils import build_dataloader_kwargs
+
     data_args = cfg.datasets.vlm_data
     image_processor = AutoProcessor.from_pretrained(
         cfg.framework.qwenvl.base_vlm,
@@ -589,7 +591,7 @@ def make_vlm_dataloader(cfg):
         train_dataset,
         batch_size=cfg.datasets.vlm_data.per_device_batch_size,
         collate_fn=data_collator,
-        num_workers=4,
+        **build_dataloader_kwargs(cfg.datasets.vlm_data),
     )
 
     return {
